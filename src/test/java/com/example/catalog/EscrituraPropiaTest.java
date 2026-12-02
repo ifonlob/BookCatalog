@@ -1,6 +1,7 @@
 package com.example.catalog;
 
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -58,5 +59,23 @@ class EscrituraPropiaTest {
         mvc.perform(get("/books"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @SpringBootTest
+    @AutoConfigureMockMvc
+    @Nested
+    @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+    class ErroresPropiosTest {
+
+        @Autowired
+        MockMvc mvc;
+
+        @Test
+        void createRejectsInvalidPayloadWithBadRequest() throws Exception {
+            mvc.perform(post("/books")
+                            .contentType("application/json")
+                            .content("{\"isbn\":\"\",\"title\":\"DDD\",\"author\":\"Evans\",\"year\":2003}"))
+                    .andExpect(status().isBadRequest());
+        }
     }
 }
