@@ -48,9 +48,12 @@ public class BookService {
 
     @Transactional
     public void delete(Long id) {
-        if (books.remove(id) == null) {
-            throw new BookNotFoundException("No existe el libro " + id);
-        }
+        books.delete(findBook(id));
+    }
+
+    private Book findBook(Long id) {
+        return books.findById(id)
+                .orElseThrow(() -> new BookNotFoundException("No existe el libro " + id));
     }
 
     private void validate(BookRequestDTO request) {
