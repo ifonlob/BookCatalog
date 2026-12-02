@@ -6,6 +6,7 @@ target/
 *.log
 .DS_Store
 .mvn/wrapper/maven-wrapper.jar
+.env
 
 # Estado local de la entrega activa (lo escribe classroom/ActivarEntrega.java)
 classroom/entrega-activa.txt

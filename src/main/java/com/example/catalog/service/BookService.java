@@ -1,62 +1,59 @@
-
 package com.example.catalog.service;
 
 import com.example.catalog.dto.BookRequestDTO;
 import com.example.catalog.dto.BookResponseDTO;
 import com.example.catalog.model.Book;
+import com.example.catalog.repository.BookRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 public class BookService {
 
-    private final Map<Long, Book> books = new LinkedHashMap<>();
-    private final AtomicLong ids = new AtomicLong(1);
+    private final BookRepository books;
+
+    public BookService(BookRepository books) {
+        this.books = books;
+    }
 
     public List<BookResponseDTO> list() {
-        return books.values().stream().map(this::toDto).toList();
+        return books.findAll(Sort.by("id")).stream().map(this::toDto).toList();
     }
 
     public BookResponseDTO get(Long id) {
-        Book book = books.get(id);
-        if (book == null) {
-            throw new BookNotFoundException("No existe el libro " + id);
-        }
-        return toDto(book);
+        return toDto(findBook(id));
     }
-
 
     public BookResponseDTO create(BookRequestDTO request) {
         validate(request);
-
-        Book book = new Book(ids.getAndIncrement(), request.isbn(), request.title(),
+        Book book = new Book(null, request.isbn(), request.title(),
                 request.author(), request.year());
-
-        books.put(book.getId(), book);
-        return toDto(book);
+        return toDto(books.save(book));
     }
 
+    @Transactional
     public BookResponseDTO update(Long id, BookRequestDTO request) {
-        if (!books.containsKey(id)) {
-            throw new BookNotFoundException("No existe el libro " + id);
-        }
+        Book book = findBook(id);
         validate(request);
 
-        Book book = new Book(id, request.isbn(), request.title(),
-                request.author(), request.year());
-
-        books.put(id, book);
+        book.setIsbn(request.isbn());
+        book.setTitle(request.title());
+        book.setAuthor(request.author());
+        book.setYear(request.year());
         return toDto(book);
     }
 
+    @Transactional
     public void delete(Long id) {
-        if (books.remove(id) == null) {
-            throw new BookNotFoundException("No existe el libro " + id);
-        }
+        books.delete(findBook(id));
+    }
+
+    private Book findBook(Long id) {
+        return books.findById(id)
+                .orElseThrow(() -> new BookNotFoundException("No existe el libro " + id));
     }
 
     private void validate(BookRequestDTO request) {

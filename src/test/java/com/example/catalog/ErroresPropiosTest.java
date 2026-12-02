@@ -1,11 +1,12 @@
 package com.example.catalog;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest @AutoConfigureMockMvc
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@Transactional
 class ErroresPropiosTest {
 
     @Autowired MockMvc mvc;
@@ -38,17 +39,19 @@ class ErroresPropiosTest {
 
     @Test
     void rejectedUpdateLeavesTheStoredBookUntouched() throws Exception {
-        mvc.perform(post("/books").contentType("application/json").content("""
+        String created = mvc.perform(post("/books").contentType("application/json").content("""
                         {"isbn":"978-1","title":"DDD","author":"Evans","year":2003}
                         """))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(created, "$.id")).longValue();
 
-        mvc.perform(put("/books/1").contentType("application/json").content("""
+        mvc.perform(put("/books/{id}", id).contentType("application/json").content("""
                         {"isbn":"978-1","title":" ","author":"Evans","year":2003}
                         """))
                 .andExpect(status().isBadRequest());
 
-        mvc.perform(get("/books/1"))
+        mvc.perform(get("/books/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("DDD"));
     }

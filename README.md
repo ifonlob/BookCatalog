@@ -24,26 +24,42 @@ desarrollado con TDD: aplicad rojo–verde–refactor a los comportamientos nuev
 
 ## 2. Arranque y comprobación inicial
 
-Necesitáis **JDK 25**, configurado también en IntelliJ. Desde la raíz:
+Necesitáis **JDK 25**, configurado también en IntelliJ, y **Docker Compose**
+para ejecutar PostgreSQL. Desde la raíz, cread `.env` a partir de `.env.example`
+si aún no existe y elegid una contraseña local:
 
 ```bash
-java -version
-./mvnw test
+cp -n .env.example .env
+docker compose up -d --wait
+set -a
+source ./.env
+set +a
 ./mvnw spring-boot:run
 ```
 
-En Windows: `mvnw.cmd test` y `mvnw.cmd spring-boot:run`. No hace falta Maven
-global. La primera ejecución necesita conexión para descargar Maven/dependencias.
-El puerto es 8080; detened Battleship si lo está utilizando.
+Compose lee `.env` automáticamente. Los comandos `set` y `source` exportan
+`POSTGRES_PASSWORD` y las variables opcionales de puerto para Spring Boot.
+Si arrancáis desde IntelliJ, configurad esas variables en la configuración
+de ejecución. En Windows, configuradlas en el entorno y usad
+`mvnw.cmd spring-boot:run`. La API escucha en el puerto 8080 por defecto.
+Si está ocupado, añadid `SERVER_PORT=18080` a `.env` y volved a cargarlo
+antes de arrancar; en ese caso, usad `http://localhost:18080/books`.
+PostgreSQL se
+publica en `127.0.0.1:5433` por defecto. Podéis cambiar el puerto publicado
+con `POSTGRES_PORT` en `.env`; dentro del contenedor sigue siendo `5432`.
 
 ```bash
 curl http://localhost:8080/books
-# GET /books
 ```
 
-No se incorpora JPA, H2 ni seguridad: esta práctica usa **almacenamiento en
-memoria** y se reinicia al parar la aplicación. Persistencia, autenticación,
-migraciones y OpenAPI se trabajan en sus tramos correspondientes del módulo.
+`./mvnw test` (o `mvnw.cmd test`) usa H2 en memoria, así que las pruebas no
+necesitan Docker ni acceden al catálogo local.
+
+Para comprobar la persistencia, cread un libro con `POST /books` y guardad
+la ruta de la cabecera `Location`. Parad la API, ejecutad `docker compose down`
+y `docker compose up -d --wait`, arrancad la API de nuevo y consultad esa
+ruta. `docker compose down` conserva el volumen `postgres_data`;
+`docker compose down -v` lo elimina junto con los datos del catálogo.
 
 ## 3. Activar los tests de cada entrega
 
@@ -106,8 +122,8 @@ poder ejecutar y defender su slice, sus pruebas y su contribución en Git.
 
 ## 6. Contrato implementado — Entrega 3 (`ResponseEntity`)
 
-Estado del contrato tras la entrega 3. Los datos viven en un
-`Map<Long, Book>` dentro del controlador y se pierden al parar la aplicación.
+Estado histórico del contrato tras la entrega 3. En esa etapa, los datos vivían en un
+`Map<Long, Book>` dentro del controlador y se perdían al parar la aplicación.
 La entrada y la salida usan DTOs (`BookRequestDTO` y `BookResponseDTO`); el
 modelo interno `Book` no se expone. Todos los métodos devuelven `ResponseEntity`
 para que el código de estado y las cabeceras sean explícitos y no dependan de lo
@@ -136,12 +152,10 @@ Salida JSON:
 Ejemplos con `curl`:
 
 ```bash
-./mvnw spring-boot:run
-
-# listado (vacío en un arranque limpio)
+# listado (vacío si aún no hay libros en la base de datos)
 curl -i http://localhost:8080/books
 
-# alta: el id lo genera la aplicación y la respuesta trae la Location
+# alta: se genera el id y la respuesta trae la Location
 curl -i -X POST http://localhost:8080/books \
   -H 'Content-Type: application/json' \
   -d '{"isbn":"978-1","title":"DDD","author":"Evans","year":2003}'
@@ -192,14 +206,14 @@ Pruebas de la suite (`./mvnw test`: 22 en verde):
 | `BookListadoJsonTest` (propia) | `GET /books` responde `200` con `Content-Type: application/json` y `[]` |
 | `CatalogApplicationTests` | el contexto de la aplicación arranca |
 
-## 7. Arquitectura — entrega 4 (servicio)
+## 7. Arquitectura actual — servicio y persistencia
 
 El contrato HTTP **no cambia**: `201` + `Location` en el alta, `204` sin cuerpo en
 el borrado y `200` con representación en consulta y modificación. Lo que cambia
 es dónde vive el estado y quién aplica las reglas.
 
 ```text
-Petición HTTP → BookController → BookService → Map<Long, Book> en memoria
+Petición HTTP → BookController → BookService → BookRepository → PostgreSQL
                     │                 │
               ResponseEntity      DTOs y reglas
 ```
@@ -207,17 +221,16 @@ Petición HTTP → BookController → BookService → Map<Long, Book> en memoria
 - El controlador recibe `BookService` **por constructor** y queda reducido a
   traducir HTTP: rutas, `@RequestBody`, códigos de estado y la cabecera
   `Location`. Ya no guarda la colección ni genera ids.
-- `BookService` es una clase concreta anotada con `@Service`. Guarda un
-  `LinkedHashMap<Long, Book>` (mantiene el orden de inserción del listado) y un
-  `AtomicLong` para los ids. Devuelve `BookRequestDTO`/`BookResponseDTO` y no
-  conoce tipos HTTP: ni `ResponseEntity` ni `Location` dentro del servicio.
+- `BookService` aplica las reglas, convierte entre entidades y DTOs, y delega
+  el almacenamiento en `BookRepository`. El listado se ordena por id.
+- JPA mapea `Book` a la tabla `books`. PostgreSQL genera el id en cada alta.
+  Hibernate actualiza el esquema al arrancar (`ddl-auto=update` en local).
 - La semilla de este checkpoint es `@WebMvcTest(BookController.class)` con
   `@MockitoBean BookService`: prueba **solo la delegación** y que el controlador
   usa el `id` devuelto por el servicio para construir la `Location`. No
   demuestra que los libros se guarden.
-- Esa parte la cubren los tests propios: `BookServiceTest`, unitario y sin
-  Spring, y `EscrituraPropiaTest`, que sigue siendo la regresión del CRUD real
-  contra la aplicación completa.
+- Esa parte la cubren `BookServiceTest` y `EscrituraPropiaTest`, que usan el
+  repositorio real con la base H2 de pruebas.
 
 ## 8. Errores — entrega 5 (excepciones propias)
 
