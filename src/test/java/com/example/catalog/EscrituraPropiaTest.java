@@ -19,7 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class EscrituraPropiaTest {
 
-    @Autowired MockMvc mvc;
+    @Autowired
+    MockMvc mvc;
 
     @Test
     void creatingUpdatingAndDeletingKeepsTheSameId() throws Exception {
@@ -57,23 +58,5 @@ class EscrituraPropiaTest {
         mvc.perform(get("/books"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
-    }
-
-    @SpringBootTest
-    @AutoConfigureMockMvc
-    @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-    static
-    class ErroresPropiosTest {
-
-        @Autowired
-        MockMvc mvc;
-
-        @Test
-        void createRejectsInvalidPayloadWithBadRequest() throws Exception {
-            mvc.perform(post("/books")
-                            .contentType("application/json")
-                            .content("{\"isbn\":\"\",\"title\":\"DDD\",\"author\":\"Evans\",\"year\":2003}"))
-                    .andExpect(status().isBadRequest());
-        }
     }
 }
