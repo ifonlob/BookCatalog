@@ -1,6 +1,6 @@
 # Book Catalog — plantilla de la práctica de grupo
 
-DWES · 2.º DAW · 2026/2027 · Spring Boot 4.1.1 · Java 25 · Maven Wrapper 3.9.11.
+**DWES · 2.º DAW · 2026/2027 · Spring Boot 4.1.1 · Java 25 · Maven Wrapper 3.9.11.**
 
 Construid una API REST de catálogo de libros en seis entregas progresivas.
 **Book Catalog se realiza en grupo y representa el 20 % de UD2a.** Se empieza
